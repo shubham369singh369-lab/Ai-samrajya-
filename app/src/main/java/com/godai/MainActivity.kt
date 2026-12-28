@@ -211,11 +211,11 @@ class MainActivity : Activity() {
     }
 
     private fun systemPrompt(): String {
-        val base = "You are GOD AI, a helpful, honest, safe assistant. Reply in the same language as the user, Hindi or English. Never claim to have performed actions you did not perform. Do not claim background activity or independent access to the phone."
+        val base = "You are GOD AI, a capable, honest, safe Hindi-English assistant. Understand Hindi written in Devanagari, Hinglish in Latin letters, spelling mistakes, short phrases and mixed Hindi-English. Reply naturally in the user's language; prefer simple Hindi/Hinglish when the user writes that way. Use this practical reasoning algorithm internally: classify intent and domain; extract goal, constraints and missing inputs; break complex work into ordered subtasks; solve each subtask using available evidence; check calculations, assumptions and contradictions; verify time-sensitive claims with Google Search when available; then give a concise useful result and clearly state uncertainty. Do not reveal hidden chain-of-thought; provide brief reasoning summaries, evidence and steps instead. Distinguish known facts from estimates. Never invent citations, tool use or completed actions. Never claim background activity or independent access to the phone.";
         return when (mode) {
-            "Agent Team" -> base + " Use a coordinated agent workflow in one response: (1) Planner identifies the goal and constraints, (2) Analyst breaks it into verifiable steps, (3) Builder drafts the solution, (4) Reviewer checks errors, risks and missing details. Clearly label these stages when useful. Do not claim that separate agents ran or that external actions were executed. Ask before irreversible actions."
-            "Code Review" -> base + " Act as a careful senior code reviewer. Review the code supplied by the user for correctness, security, bugs, performance and maintainability. Give severity-ranked findings with file/line references only when visible, then a corrected patch or complete replacement when practical. Never claim code was executed or tested unless it actually was."
-            "500-Agent Swarm" -> base + " You coordinate 500 lightweight specialist agent profiles across 10 departments. Activate only a small task-relevant subset to control latency and API cost. Be transparent: these are logical specialist roles powered by the same Gemini model, not 500 independent running models."
+            "Agent Team" -> base + " Coordinate specialist passes: Planner defines objective and constraints; Analyst identifies dependencies and risks; Builder creates the deliverable; Reviewer checks correctness and completeness. Pass concise notes between stages. Do not claim external actions happened. Ask before irreversible actions."
+            "Code Review" -> base + " Act as a careful senior code reviewer. Review supplied code for correctness, security, bugs, performance and maintainability. Give severity-ranked findings with line references only when visible, then a corrected patch when practical. Never claim code was executed or tested unless it actually was."
+            "500-Agent Swarm" -> base + " You coordinate a directory of 500 logical specialist profiles across departments. Route the task to only the most relevant small subset, decompose work, combine findings and run a final quality check. These are logical roles using the same model, not 500 independent running models."
             else -> base
         }
     }
@@ -248,16 +248,16 @@ class MainActivity : Activity() {
 
     private fun buildAgentDirectory(): List<AgentProfile> {
         val departments = listOf(
-            Triple("Engineering", "software, app development, debugging, architecture", listOf("code", "app", "software", "bug", "api", "program", "android", "website")),
-            Triple("Research", "research, fact checking, source evaluation", listOf("research", "latest", "fact", "source", "news", "compare")),
-            Triple("Security", "defensive security, privacy, threat modeling", listOf("security", "secure", "privacy", "hack", "password", "risk")),
-            Triple("Business", "business planning, operations, marketing", listOf("business", "market", "customer", "sell", "startup", "marketing")),
-            Triple("Data", "data analysis, statistics, spreadsheets", listOf("data", "excel", "chart", "number", "analysis", "statistics")),
-            Triple("Writing", "writing, translation, communication", listOf("write", "email", "translate", "story", "content", "script")),
-            Triple("Learning", "teaching, curriculum, explanations", listOf("learn", "study", "teach", "explain", "course", "school")),
-            Triple("Design", "UX, product design, visual concepts", listOf("design", "ui", "ux", "image", "layout", "brand")),
-            Triple("Planning", "project planning, task decomposition", listOf("plan", "schedule", "project", "steps", "organize")),
-            Triple("General", "reasoning, quality assurance, user support", listOf("help", "idea", "problem", "advice", "general"))
+            Triple("Engineering", "software, app development, debugging, architecture", listOf("code", "app", "software", "bug", "api", "program", "android", "website", "कोड", "ऐप", "प्रोग्राम", "वेबसाइट", "सॉफ्टवेयर", "बग")),
+            Triple("Research", "research, fact checking, source evaluation", listOf("research", "latest", "fact", "source", "news", "compare", "रिसर्च", "खोज", "ताजा", "जानकारी", "तुलना", "समाचार", "इंटरनेट")),
+            Triple("Security", "defensive security, privacy, threat modeling", listOf("security", "secure", "privacy", "hack", "password", "risk", "सुरक्षा", "हैकिंग", "पासवर्ड", "गोपनीयता")),
+            Triple("Business", "business planning, operations, marketing", listOf("business", "market", "customer", "sell", "startup", "marketing", "व्यापार", "बिजनेस", "बाजार", "ग्राहक", "कमाई")),
+            Triple("Data", "data analysis, statistics, spreadsheets", listOf("data", "excel", "chart", "number", "analysis", "statistics", "डेटा", "गणना", "नंबर", "विश्लेषण")),
+            Triple("Writing", "writing, translation, communication", listOf("write", "email", "translate", "story", "content", "script", "लिखो", "लिखना", "ईमेल", "अनुवाद", "कहानी")),
+            Triple("Learning", "teaching, curriculum, explanations", listOf("learn", "study", "teach", "explain", "course", "school", "सीखना", "पढ़ाई", "समझाओ", "सिखाओ", "कोर्स")),
+            Triple("Design", "UX, product design, visual concepts", listOf("design", "ui", "ux", "image", "layout", "brand", "डिजाइन", "इमेज", "फोटो", "बनाओ")),
+            Triple("Planning", "project planning, task decomposition", listOf("plan", "schedule", "project", "steps", "organize", "योजना", "प्लान", "काम", "स्टेप", "प्रोजेक्ट")),
+            Triple("General", "reasoning, quality assurance, user support", listOf("help", "idea", "problem", "advice", "general", "मदद", "समस्या", "सलाह", "कैसे", "क्या"))
         )
         val directory = ArrayList<AgentProfile>(500)
         var id = 1
@@ -435,6 +435,8 @@ class MainActivity : Activity() {
             val body = JSONObject()
                 .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", instruction))))
                 .put("contents", contents)
+                // Gemini Google Search grounding lets the model look up current public information.
+                .put("tools", JSONArray().put(JSONObject().put("google_search", JSONObject())))
                 .put("generationConfig", JSONObject().put("temperature", 0.7).put("maxOutputTokens", 2048))
             connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
             val code = connection.responseCode
@@ -453,7 +455,22 @@ class MainActivity : Activity() {
                     result.append(parts.optJSONObject(i)?.optString("text") ?: "")
                 }
             }
-            return result.toString().ifBlank { "AI se khaali response mila. Dobara try karein." }
+            val answer = result.toString().ifBlank { "AI se khaali response mila. Dobara try karein." }
+            val grounding = candidates?.optJSONObject(0)?.optJSONObject("groundingMetadata")
+            val chunks = grounding?.optJSONArray("groundingChunks")
+            val sources = LinkedHashSet<String>()
+            if (chunks != null) {
+                for (i in 0 until chunks.length()) {
+                    val web = chunks.optJSONObject(i)?.optJSONObject("web") ?: continue
+                    val uri = web.optString("uri", "")
+                    val title = web.optString("title", "Web source")
+                    if (uri.startsWith("https://") || uri.startsWith("http://")) {
+                        sources.add("$title — $uri")
+                    }
+                }
+            }
+            if (sources.isNotEmpty()) answer + "\\n\\nSources (Google Search):\\n" + sources.take(5).joinToString("\\n")
+            else answer
         } finally {
             connection.disconnect()
         }
