@@ -1,3 +1,4 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -21,9 +22,11 @@ class OrchestratorTests(unittest.TestCase):
 
     def test_pipeline_uses_coordinator_specialists_and_reviewer(self):
         calls = []
+
         def fake_model(role, prompt):
             calls.append(role)
             return "ok:" + role
+
         result = TaskOrchestrator(model_call=fake_model).run("Write Python code")
         self.assertEqual(result.status, "completed")
         self.assertEqual(calls[0], "coordinator")
@@ -32,9 +35,11 @@ class OrchestratorTests(unittest.TestCase):
 
     def test_429_is_blocked_without_retry(self):
         calls = []
+
         def quota(role, prompt):
             calls.append(role)
             raise RuntimeError("HTTP 429 quota exceeded")
+
         result = TaskOrchestrator(model_call=quota).run("Research AI")
         self.assertEqual(result.status, "blocked")
         self.assertEqual(len(calls), 1)
@@ -51,10 +56,15 @@ class OrchestratorTests(unittest.TestCase):
 
     def test_task_store_keeps_records(self):
         with tempfile.TemporaryDirectory() as directory:
-            store = TaskStore(str(Path(directory) / "tasks.json"))
+            history_path = Path(directory) / "tasks.json"
+            store = TaskStore(str(history_path))
             record = TaskOrchestrator(store=store).run("Explain AI")
-            self.assertEqual(record.status, "planned")
-            self.assertTrue(Path(directory, "tasks.json").exists())
+            self.assertEqual(record.status, "completed")
+            self.assertTrue(history_path.exists())
+            saved = json.loads(history_path.read_text(encoding="utf-8"))
+            self.assertEqual(len(saved), 1)
+            self.assertEqual(saved[0]["task_id"], record.task_id)
+            self.assertEqual(saved[0]["task"], "Explain AI")
 
 
 if __name__ == "__main__":
