@@ -10,6 +10,9 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Callable, Optional
 from core.finance_agent import FinanceAgent, Transaction
+from core.advanced_finance import (
+    AdvancedFinanceAgent, BalanceItem, BudgetLimit, Debt, SavingsGoal,
+)
 import json
 import re
 import time
@@ -124,6 +127,17 @@ class TaskOrchestrator:
     def run_finance(self, transactions: list[Transaction], tax_reserve_rate: float = 0.20) -> dict:
         """Run the deterministic finance specialist without consuming an AI API call."""
         return FinanceAgent().summarize(transactions, tax_reserve_rate)
+
+    def run_advanced_finance(self, transactions: list[Transaction], budgets: list[BudgetLimit] | None = None, debts: list[Debt] | None = None, savings_goals: list[SavingsGoal] | None = None, assets: list[BalanceItem] | None = None, liabilities: list[BalanceItem] | None = None) -> dict:
+        """Run full deterministic finance analysis without an AI API call."""
+        return AdvancedFinanceAgent().analyze(
+            transactions=transactions,
+            budgets=budgets or [],
+            debts=debts or [],
+            savings_goals=savings_goals or [],
+            assets=assets or [],
+            liabilities=liabilities or [],
+        )
 
     def run(self, task: str) -> TaskRecord:
         if not isinstance(task, str) or not task.strip():
