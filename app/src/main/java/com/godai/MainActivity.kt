@@ -78,6 +78,11 @@ class MainActivity : Activity() {
             setOnClickListener { setMode("Code Review") }
         }
         header.addView(reviewButton)
+        val swarmButton = Button(this).apply {
+            text = "500 Agents"
+            setOnClickListener { setMode("500-Agent Swarm") }
+        }
+        header.addView(swarmButton)
         root.addView(header)
         subtitle = TextView(this).apply {
             text = "AI Samrajya • General mode"
@@ -116,6 +121,7 @@ class MainActivity : Activity() {
         subtitle.text = when (mode) {
             "Agent Team" -> "Agent Team • Plan → Analyze → Draft → Review"
             "Code Review" -> "Code Review • Paste code and send"
+            "500-Agent Swarm" -> "500-Agent Swarm • 10 departments • up to 5 active AI calls"
             else -> "AI Samrajya • General mode"
         }
         addMessage("GOD AI: $mode mode chalu. Apna task ya code bhejein.")
@@ -126,6 +132,7 @@ class MainActivity : Activity() {
         return when (mode) {
             "Agent Team" -> base + " Use a coordinated agent workflow in one response: (1) Planner identifies the goal and constraints, (2) Analyst breaks it into verifiable steps, (3) Builder drafts the solution, (4) Reviewer checks errors, risks and missing details. Clearly label these stages when useful. Do not claim that separate agents ran or that external actions were executed. Ask before irreversible actions."
             "Code Review" -> base + " Act as a careful senior code reviewer. Review the code supplied by the user for correctness, security, bugs, performance and maintainability. Give severity-ranked findings with file/line references only when visible, then a corrected patch or complete replacement when practical. Never claim code was executed or tested unless it actually was."
+            "500-Agent Swarm" -> base + " You coordinate 500 lightweight specialist agent profiles across 10 departments. Activate only a small task-relevant subset to control latency and API cost. Be transparent: these are logical specialist roles powered by the same Gemini model, not 500 independent running models."
             else -> base
         }
     }
@@ -154,6 +161,54 @@ class MainActivity : Activity() {
         return context
     }
 
+    private data class AgentProfile(val id: Int, val department: String, val specialty: String, val keywords: List<String>)
+
+    private fun buildAgentDirectory(): List<AgentProfile> {
+        val departments = listOf(
+            Triple("Engineering", "software, app development, debugging, architecture", listOf("code", "app", "software", "bug", "api", "program", "android", "website")),
+            Triple("Research", "research, fact checking, source evaluation", listOf("research", "latest", "fact", "source", "news", "compare")),
+            Triple("Security", "defensive security, privacy, threat modeling", listOf("security", "secure", "privacy", "hack", "password", "risk")),
+            Triple("Business", "business planning, operations, marketing", listOf("business", "market", "customer", "sell", "startup", "marketing")),
+            Triple("Data", "data analysis, statistics, spreadsheets", listOf("data", "excel", "chart", "number", "analysis", "statistics")),
+            Triple("Writing", "writing, translation, communication", listOf("write", "email", "translate", "story", "content", "script")),
+            Triple("Learning", "teaching, curriculum, explanations", listOf("learn", "study", "teach", "explain", "course", "school")),
+            Triple("Design", "UX, product design, visual concepts", listOf("design", "ui", "ux", "image", "layout", "brand")),
+            Triple("Planning", "project planning, task decomposition", listOf("plan", "schedule", "project", "steps", "organize")),
+            Triple("General", "reasoning, quality assurance, user support", listOf("help", "idea", "problem", "advice", "general"))
+        )
+        val directory = ArrayList<AgentProfile>(500)
+        var id = 1
+        for ((department, specialty, keywords) in departments) {
+            for (slot in 1..50) directory.add(AgentProfile(id++, department, specialty + " (unit " + slot + ")", keywords))
+        }
+        return directory
+    }
+
+    private fun runAgentSwarm(apiKey: String, task: String): String {
+        val directory = buildAgentDirectory()
+        val taskLower = task.lowercase()
+        val selected = directory.groupBy { it.department }.map { (_, agents) ->
+            val profile = agents.first()
+            Pair(profile, profile.keywords.count { taskLower.contains(it) })
+        }.sortedByDescending { it.second }.take(3).map { it.first }
+        val stages = ArrayList<Pair<String, String>>()
+        stages.add(Pair("Chief Coordinator", "Create a concise task brief, assumptions, constraints and plan. Task: " + task))
+        for (agent in selected) {
+            stages.add(Pair(agent.department + " Agent " + agent.id, "You specialize in " + agent.specialty + ". Solve relevant parts, provide concrete findings, state uncertainty and do not invent facts. Original task: " + task))
+        }
+        stages.add(Pair("Independent Quality Reviewer", "Review specialist outputs for correctness, contradictions, safety, omissions and unsupported claims. Produce one polished final answer. Original task: " + task))
+        var context = "Agent directory: 10 departments, 50 profiles each, 500 logical profiles. This request activates one coordinator, three task-selected specialists and one reviewer in five sequential Gemini API calls.\nTASK: " + task
+        for ((index, stage) in stages.withIndex()) {
+            mainHandler.post { addMessage("GOD AI: Swarm " + (index + 1) + "/" + stages.size + " — " + stage.first + " active...") }
+            val instruction = "You are " + stage.first + " in GOD AI 500-profile directory. " + stage.second + " Use prior team notes. Reply in the user language. Never claim tools were run or actions completed without evidence."
+            val contents = JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", context + "\n\nTEAM NOTES:\n" + context))))
+            val result = callGeminiStage(apiKey, instruction, contents)
+            if (result.startsWith("Connection error:")) return result
+            context += "\n\n" + stage.first + " OUTPUT:\n" + result
+            if (context.length > 18000) context = context.takeLast(18000)
+        }
+        return context.substringAfterLast("Independent Quality Reviewer OUTPUT:\n", context)
+    }
     private fun callGeminiStage(apiKey: String, instruction: String, contents: JSONArray): String {
         var attempt = 0
         while (true) {
@@ -245,8 +300,11 @@ class MainActivity : Activity() {
         val selectedMode = mode
         worker.execute {
             val answer = try {
-                if (selectedMode == "Agent Team") runAgentTeam(apiKey, prompt)
-                else callGemini(apiKey)
+                when (selectedMode) {
+                    "Agent Team" -> runAgentTeam(apiKey, prompt)
+                    "500-Agent Swarm" -> runAgentSwarm(apiKey, prompt)
+                    else -> callGemini(apiKey)
+                }
             } catch (e: Exception) {
                 "Connection error: ${e.message ?: "Please try again."}"
             }
