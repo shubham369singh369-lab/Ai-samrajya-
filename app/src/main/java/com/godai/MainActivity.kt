@@ -469,7 +469,7 @@ class MainActivity : Activity() {
                     }
                 }
             }
-            if (sources.isNotEmpty()) answer + "\\n\\nSources (Google Search):\\n" + sources.take(5).joinToString("\\n")
+            return if (sources.isNotEmpty()) answer + "\n\nSources (Google Search):\n" + sources.take(5).joinToString("\n")
             else answer
         } finally {
             connection.disconnect()
