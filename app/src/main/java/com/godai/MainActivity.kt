@@ -23,7 +23,7 @@ import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.KeyStore
-import java.util.Base64
+import android.util.Base64
 import java.util.concurrent.Executors
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -146,12 +146,12 @@ class MainActivity : Activity() {
         cipher.init(Cipher.ENCRYPT_MODE, getOrCreateSecretKey())
         val encrypted = cipher.doFinal(value.toByteArray(Charsets.UTF_8))
         val combined = cipher.iv + encrypted
-        prefs.edit().putString("gemini_key", Base64.getEncoder().encodeToString(combined)).apply()
+        prefs.edit().putString("gemini_key", Base64.encodeToString(combined, Base64.NO_WRAP)).apply()
     }
 
     private fun readEncryptedKey(): String? {
         val stored = prefs.getString("gemini_key", null) ?: return null
-        val bytes = Base64.getDecoder().decode(stored)
+        val bytes = Base64.decode(stored, Base64.DEFAULT)
         val iv = bytes.copyOfRange(0, 12)
         val encrypted = bytes.copyOfRange(12, bytes.size)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
@@ -177,7 +177,6 @@ class MainActivity : Activity() {
             val answer = try {
                 callGemini(apiKey)
             } catch (e: Exception) {
-                history.remove(history.length() - 1)
                 "Connection error: ${e.message ?: "Please try again."}"
             }
             mainHandler.post {
