@@ -9,6 +9,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Callable, Optional
+from core.finance_agent import FinanceAgent, Transaction
 import json
 import re
 import time
@@ -19,7 +20,7 @@ DEPARTMENTS = {
     "engineering": ("software", "coding", "debug", "api", "app", "android", "python"),
     "research": ("research", "source", "evidence", "internet", "compare", "study"),
     "security": ("security", "defensive", "privacy", "audit", "permission", "secure"),
-    "business": ("business", "marketing", "sales", "customer", "strategy", "startup"),
+    "business": ("business", "marketing", "sales", "customer", "strategy", "startup", "finance", "income", "expense", "profit", "tax"),
     "data": ("data", "database", "analytics", "statistics", "csv", "sql"),
     "writing": ("write", "content", "article", "script", "translate", "hindi"),
     "science": ("science", "physics", "chemistry", "biology", "experiment"),
@@ -119,6 +120,10 @@ class TaskOrchestrator:
         self.registry = AgentRegistry()
         self.model_call = model_call
         self.store = store
+
+    def run_finance(self, transactions: list[Transaction], tax_reserve_rate: float = 0.20) -> dict:
+        """Run the deterministic finance specialist without consuming an AI API call."""
+        return FinanceAgent().summarize(transactions, tax_reserve_rate)
 
     def run(self, task: str) -> TaskRecord:
         if not isinstance(task, str) or not task.strip():
