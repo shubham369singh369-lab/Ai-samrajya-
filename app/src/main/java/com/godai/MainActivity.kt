@@ -153,7 +153,7 @@ class MainActivity : Activity() {
         }
         modeButton("Chat", "General")
         modeButton("Agent Team", "Agent Team")
-        modeButton("500 Agents", "500-Agent Swarm")
+        modeButton("2000 Agents", "2000-Agent Swarm")
         modeButton("Code Review", "Code Review")
         modesScroll.addView(modes)
         root.addView(modesScroll)
@@ -204,7 +204,7 @@ class MainActivity : Activity() {
         subtitle.text = when (mode) {
             "Agent Team" -> "Agent Team • Plan → Analyze → Draft → Review"
             "Code Review" -> "Code Review • Paste code and send"
-            "500-Agent Swarm" -> "500-Agent Swarm • 10 departments • up to 5 active AI calls"
+            "2000-Agent Swarm" -> "2000-Agent Swarm • 20 departments • up to 5 active AI calls"
             else -> "AI Samrajya • General mode"
         }
         addMessage("GOD AI: $mode mode chalu. Apna task ya code bhejein.")
@@ -215,7 +215,7 @@ class MainActivity : Activity() {
         return when (mode) {
             "Agent Team" -> base + " Coordinate specialist passes: Planner defines objective and constraints; Analyst identifies dependencies and risks; Builder creates the deliverable; Reviewer checks correctness and completeness. Pass concise notes between stages. Do not claim external actions happened. Ask before irreversible actions."
             "Code Review" -> base + " Act as a careful senior code reviewer. Review supplied code for correctness, security, bugs, performance and maintainability. Give severity-ranked findings with line references only when visible, then a corrected patch when practical. Never claim code was executed or tested unless it actually was."
-            "500-Agent Swarm" -> base + " You coordinate a directory of 500 logical specialist profiles across departments. Route the task to only the most relevant small subset, decompose work, combine findings and run a final quality check. These are logical roles using the same model, not 500 independent running models."
+            "2000-Agent Swarm" -> base + " You coordinate a directory of 2000 logical specialist profiles across 20 departments. Route the task to only the most relevant small subset, decompose work, combine findings and run a final quality check. These are logical roles using the same model, not 2000 independent running models."
             else -> base
         }
     }
@@ -257,12 +257,22 @@ class MainActivity : Activity() {
             Triple("Learning", "teaching, curriculum, explanations", listOf("learn", "study", "teach", "explain", "course", "school", "सीखना", "पढ़ाई", "समझाओ", "सिखाओ", "कोर्स")),
             Triple("Design", "UX, product design, visual concepts", listOf("design", "ui", "ux", "image", "layout", "brand", "डिजाइन", "इमेज", "फोटो", "बनाओ")),
             Triple("Planning", "project planning, task decomposition", listOf("plan", "schedule", "project", "steps", "organize", "योजना", "प्लान", "काम", "स्टेप", "प्रोजेक्ट")),
-            Triple("General", "reasoning, quality assurance, user support", listOf("help", "idea", "problem", "advice", "general", "मदद", "समस्या", "सलाह", "कैसे", "क्या"))
+            Triple("General", "reasoning, quality assurance, user support", listOf("help", "idea", "problem", "advice", "general", "मदद", "समस्या", "सलाह", "कैसे", "क्या")),
+            Triple("Science", "science literacy and evidence evaluation", listOf("science", "physics", "chemistry", "biology", "विज्ञान", "भौतिकी", "रसायन")),
+            Triple("Math", "mathematics, logic and calculations", listOf("math", "algebra", "geometry", "equation", "गणित", "हिसाब", "सूत्र")),
+            Triple("Finance", "budgeting and financial education", listOf("finance", "budget", "loan", "interest", "invest", "पैसा", "बजट", "लोन", "ब्याज", "निवेश")),
+            Triple("Legal Info", "general legal information", listOf("legal", "law", "contract", "rights", "कानून", "अधिकार")),
+            Triple("Health Info", "general health education", listOf("health", "medical", "symptom", "doctor", "स्वास्थ्य", "डॉक्टर", "लक्षण")),
+            Triple("Productivity", "workflow and personal productivity", listOf("productivity", "workflow", "focus", "habit", "समय", "आदत")),
+            Triple("Customer Support", "support and troubleshooting", listOf("support", "troubleshoot", "customer service", "समर्थन", "शिकायत")),
+            Triple("Education", "lesson design and explanations", listOf("lesson", "quiz", "exam", "education", "पाठ", "परीक्षा", "शिक्षा")),
+            Triple("Operations", "process design and logistics", listOf("operations", "logistics", "process", "inventory", "प्रक्रिया", "स्टॉक", "डिलीवरी")),
+            Triple("Media", "video, audio and social media content production", listOf("video", "youtube", "shorts", "reel", "podcast", "thumbnail", "वीडियो", "यूट्यूब", "रील", "थंबनेल"))
         )
         val directory = ArrayList<AgentProfile>(500)
         var id = 1
         for ((department, specialty, keywords) in departments) {
-            for (slot in 1..50) directory.add(AgentProfile(id++, department, specialty + " (unit " + slot + ")", keywords))
+            for (slot in 1..100) directory.add(AgentProfile(id++, department, specialty + " (unit " + slot + ")", keywords))
         }
         return directory
     }
@@ -280,7 +290,7 @@ class MainActivity : Activity() {
             stages.add(Pair(agent.department + " Agent " + agent.id, "You specialize in " + agent.specialty + ". Solve relevant parts, provide concrete findings, state uncertainty and do not invent facts. Original task: " + task))
         }
         stages.add(Pair("Independent Quality Reviewer", "Review specialist outputs for correctness, contradictions, safety, omissions and unsupported claims. Produce one polished final answer. Original task: " + task))
-        var context = "Agent directory: 10 departments, 50 profiles each, 500 logical profiles. This request activates one coordinator, three task-selected specialists and one reviewer in five sequential Gemini API calls.\nTASK: " + task
+        var context = "Agent directory: 20 departments, 100 profiles each, 2000 logical profiles. This request activates one coordinator, three task-selected specialists and one reviewer in five sequential Gemini API calls. These are role profiles, not 2000 independent models.\nTASK: " + task
         for ((index, stage) in stages.withIndex()) {
             mainHandler.post { addMessage("GOD AI: Swarm " + (index + 1) + "/" + stages.size + " — " + stage.first + " active...") }
             val instruction = "You are " + stage.first + " in GOD AI 500-profile directory. " + stage.second + " Use prior team notes. Reply in the user language. Never claim tools were run or actions completed without evidence."
@@ -296,7 +306,7 @@ class MainActivity : Activity() {
         var attempt = 0
         while (true) {
             val result = callGeminiRequest(apiKey, instruction, contents)
-            val temporary = result.contains("429") || result.contains("503") ||
+            val temporary = result.contains("503") ||
                 result.contains("high demand", ignoreCase = true) ||
                 result.contains("UNAVAILABLE", ignoreCase = true) ||
                 result.contains("temporarily", ignoreCase = true)
@@ -385,7 +395,7 @@ class MainActivity : Activity() {
             val answer = try {
                 when (selectedMode) {
                     "Agent Team" -> runAgentTeam(apiKey, prompt)
-                    "500-Agent Swarm" -> runAgentSwarm(apiKey, prompt)
+                    "2000-Agent Swarm" -> runAgentSwarm(apiKey, prompt)
                     else -> callGemini(apiKey)
                 }
             } catch (e: Exception) {
@@ -408,7 +418,7 @@ class MainActivity : Activity() {
         var attempt = 0
         while (true) {
             val result = callGeminiOnce(apiKey)
-            val temporary = result.contains("503") || result.contains("429") ||
+            val temporary = result.contains("503") ||
                 result.contains("high demand", ignoreCase = true) ||
                 result.contains("UNAVAILABLE", ignoreCase = true) ||
                 result.contains("temporarily", ignoreCase = true)
@@ -445,6 +455,7 @@ class MainActivity : Activity() {
             val json = JSONObject(response)
             if (code !in 200..299) {
                 val detail = json.optJSONObject("error")?.optString("message") ?: "HTTP $code"
+                if (code == 429) return "Connection error: HTTP 429 — Gemini API quota/rate limit poori ho gayi hai. Google AI Studio mein usage aur model limits check karein: https://aistudio.google.com/rate-limit . Agent Team aur 2000-Agent mode ek task mein multiple API calls karte hain, isliye quota jaldi use hota hai. API key chat mein share na karein."
                 return "Connection error: HTTP $code — $detail"
             }
             val candidates = json.optJSONArray("candidates")
