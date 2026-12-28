@@ -38,6 +38,8 @@ class MainActivity : Activity() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val history = JSONArray()
     private val prefs by lazy { getSharedPreferences("godai_private", MODE_PRIVATE) }
+    private var mode = "General"
+    private lateinit var subtitle: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -66,9 +68,19 @@ class MainActivity : Activity() {
             setOnClickListener { showApiKeyDialog() }
         }
         header.addView(keyButton)
+        val agentButton = Button(this).apply {
+            text = "Agents"
+            setOnClickListener { setMode("Agent Team") }
+        }
+        header.addView(agentButton)
+        val reviewButton = Button(this).apply {
+            text = "Code Check"
+            setOnClickListener { setMode("Code Review") }
+        }
+        header.addView(reviewButton)
         root.addView(header)
-        val subtitle = TextView(this).apply {
-            text = "AI Samrajya • Gemini connection"
+        subtitle = TextView(this).apply {
+            text = "AI Samrajya • General mode"
             textSize = 13f
             setTextColor(Color.LTGRAY)
             gravity = Gravity.CENTER
@@ -97,6 +109,25 @@ class MainActivity : Activity() {
         row.addView(send)
         root.addView(row)
         setContentView(root)
+    }
+
+    private fun setMode(newMode: String) {
+        mode = newMode
+        subtitle.text = when (mode) {
+            "Agent Team" -> "Agent Team • Plan → Analyze → Draft → Review"
+            "Code Review" -> "Code Review • Paste code and send"
+            else -> "AI Samrajya • General mode"
+        }
+        addMessage("GOD AI: $mode mode chalu. Apna task ya code bhejein.")
+    }
+
+    private fun systemPrompt(): String {
+        val base = "You are GOD AI, a helpful, honest, safe assistant. Reply in the same language as the user, Hindi or English. Never claim to have performed actions you did not perform. Do not claim background activity or independent access to the phone."
+        return when (mode) {
+            "Agent Team" -> base + " Use a coordinated agent workflow in one response: (1) Planner identifies the goal and constraints, (2) Analyst breaks it into verifiable steps, (3) Builder drafts the solution, (4) Reviewer checks errors, risks and missing details. Clearly label these stages when useful. Do not claim that separate agents ran or that external actions were executed. Ask before irreversible actions."
+            "Code Review" -> base + " Act as a careful senior code reviewer. Review the code supplied by the user for correctness, security, bugs, performance and maintainability. Give severity-ranked findings with file/line references only when visible, then a corrected patch or complete replacement when practical. Never claim code was executed or tested unless it actually was."
+            else -> base
+        }
     }
 
     private fun showApiKeyDialog() {
@@ -193,6 +224,20 @@ class MainActivity : Activity() {
     }
 
     private fun callGemini(apiKey: String): String {
+        var attempt = 0
+        while (true) {
+            val result = callGeminiOnce(apiKey)
+            val temporary = result.contains("503") || result.contains("429") ||
+                result.contains("high demand", ignoreCase = true) ||
+                result.contains("UNAVAILABLE", ignoreCase = true) ||
+                result.contains("temporarily", ignoreCase = true)
+            if (!temporary || attempt >= 2) return result
+            Thread.sleep(2000L * (1L shl attempt))
+            attempt++
+        }
+    }
+
+    private fun callGeminiOnce(apiKey: String): String {
         val url = URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent")
         val connection = (url.openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
@@ -204,7 +249,7 @@ class MainActivity : Activity() {
         }
         try {
             val body = JSONObject()
-                .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", "You are GOD AI, a helpful, honest, safe assistant. Reply in the same language as the user, Hindi or English. Never claim to have performed actions you did not perform."))))
+                .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", systemPrompt()))))
                 .put("contents", history)
                 .put("generationConfig", JSONObject().put("temperature", 0.7).put("maxOutputTokens", 2048))
             connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
@@ -214,7 +259,7 @@ class MainActivity : Activity() {
             val json = JSONObject(response)
             if (code !in 200..299) {
                 val detail = json.optJSONObject("error")?.optString("message") ?: "HTTP $code"
-                return "Connection error: $detail"
+                return "Connection error: HTTP $code — $detail"
             }
             val candidates = json.optJSONArray("candidates")
             val parts = candidates?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")
