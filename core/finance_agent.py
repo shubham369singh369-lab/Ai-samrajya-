@@ -34,7 +34,7 @@ def _validate_transaction(tx: Transaction) -> None:
         raise ValueError(f"Unknown transaction type: {tx.tx_type}")
     if not isfinite(tx.amount) or tx.amount < 0:
         raise ValueError(f"Invalid amount for transaction: {tx.description}")
-    if not re.fullmatch(r"\\d{4}-(0[1-9]|1[0-2])", tx.month):
+    if not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", tx.month):
         raise ValueError(f"Month must use YYYY-MM format: {tx.month}")
 
 
