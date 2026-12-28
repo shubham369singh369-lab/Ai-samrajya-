@@ -44,78 +44,161 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         buildScreen()
-        addMessage("GOD AI: Namaste! Gemini AI connect karne ke liye pehle API Key button dabakar apni key save karein. Key chat mein share na karein.")
+        val savedKey = try { readEncryptedKey() } catch (_: Exception) { null }
+        if (savedKey.isNullOrBlank()) {
+            addMessage("GOD AI: Namaste! Shuru karne ke liye ek baar API Key save karein. Uske baad key phone par encrypted rahegi.")
+        } else {
+            addMessage("GOD AI: Namaste! Aapka secure connection setup saved hai. Ab seedha task bhejein.")
+        }
     }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private fun buildScreen() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(18, 22, 18, 16)
-            setBackgroundColor(Color.rgb(12, 18, 32))
+            setPadding(dp(18), dp(18), dp(18), dp(14))
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(7, 13, 29), Color.rgb(17, 29, 54), Color.rgb(26, 18, 53))
+            )
         }
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
+        val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val title = TextView(this).apply {
             text = "GOD AI"
-            textSize = 26f
+            textSize = 29f
+            setTypeface(null, android.graphics.Typeface.BOLD)
             setTextColor(Color.WHITE)
+            letterSpacing = 0.08f
         }
-        header.addView(title, LinearLayout.LayoutParams(0, -2, 1f))
+        val tagline = TextView(this).apply {
+            text = "AI SAMRAJYA • YOUR INTELLIGENT WORKSPACE"
+            textSize = 9f
+            setTextColor(Color.rgb(126, 211, 255))
+            letterSpacing = 0.08f
+        }
+        brand.addView(title)
+        brand.addView(tagline)
+        header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
         val keyButton = Button(this).apply {
-            text = "API Key"
+            text = "KEY"
+            textSize = 11f
             setOnClickListener { showApiKeyDialog() }
         }
         header.addView(keyButton)
-        val agentButton = Button(this).apply {
-            text = "Agents"
-            setOnClickListener { setMode("Agent Team") }
-        }
-        header.addView(agentButton)
-        val reviewButton = Button(this).apply {
-            text = "Code Check"
-            setOnClickListener { setMode("Code Review") }
-        }
-        header.addView(reviewButton)
-        val swarmButton = Button(this).apply {
-            text = "500 Agents"
-            setOnClickListener { setMode("500-Agent Swarm") }
-        }
-        header.addView(swarmButton)
         root.addView(header)
+
+        val hero = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(15), dp(16), dp(15))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = dp(18).toFloat()
+                setColor(Color.rgb(27, 48, 78))
+                setStroke(dp(1), Color.rgb(62, 115, 170))
+            }
+        }
+        hero.addView(TextView(this).apply {
+            text = "Your AI command center"
+            textSize = 19f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setTextColor(Color.WHITE)
+        })
+        hero.addView(TextView(this).apply {
+            text = "Plan • Research • Build • Review"
+            textSize = 12f
+            setTextColor(Color.rgb(165, 207, 244))
+        })
+        hero.addView(TextView(this).apply {
+            text = "● READY  |  Secure key storage on this device"
+            textSize = 11f
+            setTextColor(Color.rgb(113, 231, 177))
+            setPadding(0, dp(10), 0, 0)
+        })
+        root.addView(hero, LinearLayout.LayoutParams(-1, -2).apply {
+            topMargin = dp(14)
+            bottomMargin = dp(10)
+        })
+        hero.alpha = 0.75f
+        hero.animate().alpha(1f).setDuration(1100).start()
+
         subtitle = TextView(this).apply {
             text = "AI Samrajya • General mode"
-            textSize = 13f
-            setTextColor(Color.LTGRAY)
-            gravity = Gravity.CENTER
+            textSize = 12f
+            setTextColor(Color.rgb(180, 202, 230))
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(2), dp(5), 0, dp(5))
         }
         root.addView(subtitle)
-        val scroll = ScrollView(this)
+        val modesScroll = android.widget.HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+        }
+        val modes = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        fun modeButton(label: String, selected: String) {
+            val button = Button(this).apply {
+                text = label
+                textSize = 10f
+                isAllCaps = false
+                setOnClickListener { setMode(selected) }
+            }
+            modes.addView(button, LinearLayout.LayoutParams(-2, dp(44)).apply {
+                rightMargin = dp(6)
+            })
+        }
+        modeButton("Chat", "General")
+        modeButton("Agent Team", "Agent Team")
+        modeButton("500 Agents", "500-Agent Swarm")
+        modeButton("Code Review", "Code Review")
+        modesScroll.addView(modes)
+        root.addView(modesScroll)
+
+        val scroll = ScrollView(this).apply { clipToPadding = false }
         chat = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(4, 16, 4, 12)
+            setPadding(0, dp(10), 0, dp(12))
         }
         scroll.addView(chat)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        input = EditText(this).apply {
-            hint = "Apna sawal likhein..."
-            setTextColor(Color.WHITE)
-            setHintTextColor(Color.GRAY)
-            setSingleLine(false)
-            maxLines = 3
+
+        val composer = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.BOTTOM
+            setPadding(dp(8), dp(5), dp(5), dp(5))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = dp(16).toFloat()
+                setColor(Color.rgb(28, 39, 60))
+                setStroke(dp(1), Color.rgb(65, 91, 129))
+            }
         }
-        row.addView(input, LinearLayout.LayoutParams(0, -2, 1f))
+        input = EditText(this).apply {
+            hint = "Ask GOD AI anything..."
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.LTGRAY)
+            setSingleLine(false)
+            maxLines = 4
+            textSize = 15f
+            setBackgroundColor(Color.TRANSPARENT)
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+        }
+        composer.addView(input, LinearLayout.LayoutParams(0, -2, 1f))
         send = Button(this).apply {
-            text = "Send"
+            text = "➤"
+            textSize = 18f
+            contentDescription = "Send message"
             setOnClickListener { sendMessage() }
         }
-        row.addView(send)
-        root.addView(row)
+        composer.addView(send, LinearLayout.LayoutParams(dp(58), dp(48)))
+        root.addView(composer, LinearLayout.LayoutParams(-1, -2).apply {
+            topMargin = dp(8)
+        })
         setContentView(root)
     }
-
     private fun setMode(newMode: String) {
         mode = newMode
         subtitle.text = when (mode) {
@@ -379,10 +462,15 @@ class MainActivity : Activity() {
     private fun addMessage(message: String) {
         val item = TextView(this).apply {
             text = message
-            textSize = 16f
+            textSize = 15f
             setTextColor(Color.WHITE)
-            setPadding(14, 12, 14, 12)
-            setBackgroundColor(Color.rgb(30, 42, 62))
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = dp(15).toFloat()
+                setColor(if (message.startsWith("Aap:")) Color.rgb(35, 67, 103) else Color.rgb(30, 43, 66))
+                setStroke(dp(1), Color.rgb(53, 76, 108))
+            }
+            alpha = 0f
         }
         val params = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
@@ -390,6 +478,7 @@ class MainActivity : Activity() {
         )
         params.setMargins(0, 7, 0, 7)
         chat.addView(item, params)
+        item.animate().alpha(1f).setDuration(260).start()
     }
 
     override fun onDestroy() {
