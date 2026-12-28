@@ -130,6 +130,44 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun runAgentTeam(apiKey: String, task: String): String {
+        val stages = listOf(
+            "PLANNER" to "Turn the user's task into a concise goal, assumptions, constraints, and a numbered plan. Do not perform external actions.",
+            "ANALYST" to "Analyze the task and planner output. Identify missing facts, dependencies, risks, and ways to verify success. Do not invent facts.",
+            "BUILDER" to "Create the most useful deliverable for the task using the planner and analyst notes. Be concrete and complete.",
+            "REVIEWER" to "Review the draft critically for correctness, safety, omissions, and unsupported claims. Return the improved final answer, mentioning important limitations."
+        )
+        var context = "USER TASK:\n$task"
+        for ((index, stage) in stages.withIndex()) {
+            mainHandler.post {
+                addMessage("GOD AI: Agent ${index + 1}/4 — ${stage.first} kaam kar raha hai...")
+            }
+            val instruction = "You are the ${stage.first} specialist in GOD AI's coordinated agent team. ${stage.second} Work only from the task and supplied prior notes. Reply in the user's language. Never claim to have run code, accessed files, or completed actions unless the user provided proof."
+            val contents = JSONArray().put(
+                JSONObject().put("role", "user").put(
+                    "parts", JSONArray().put(JSONObject().put("text", context))
+                )
+            )
+            context = callGeminiStage(apiKey, instruction, contents)
+            if (context.startsWith("Connection error:")) return context
+        }
+        return context
+    }
+
+    private fun callGeminiStage(apiKey: String, instruction: String, contents: JSONArray): String {
+        var attempt = 0
+        while (true) {
+            val result = callGeminiRequest(apiKey, instruction, contents)
+            val temporary = result.contains("429") || result.contains("503") ||
+                result.contains("high demand", ignoreCase = true) ||
+                result.contains("UNAVAILABLE", ignoreCase = true) ||
+                result.contains("temporarily", ignoreCase = true)
+            if (!temporary || attempt >= 2) return result
+            Thread.sleep(2000L * (1L shl attempt))
+            attempt++
+        }
+    }
+
     private fun showApiKeyDialog() {
         val field = EditText(this).apply {
             hint = "Google AI Studio API Key"
@@ -204,9 +242,11 @@ class MainActivity : Activity() {
         send.isEnabled = false
         send.text = "..."
         history.put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", prompt))))
+        val selectedMode = mode
         worker.execute {
             val answer = try {
-                callGemini(apiKey)
+                if (selectedMode == "Agent Team") runAgentTeam(apiKey, prompt)
+                else callGemini(apiKey)
             } catch (e: Exception) {
                 "Connection error: ${e.message ?: "Please try again."}"
             }
@@ -237,7 +277,10 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun callGeminiOnce(apiKey: String): String {
+    private fun callGeminiOnce(apiKey: String): String =
+        callGeminiRequest(apiKey, systemPrompt(), history)
+
+    private fun callGeminiRequest(apiKey: String, instruction: String, contents: JSONArray): String {
         val url = URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent")
         val connection = (url.openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
@@ -249,8 +292,8 @@ class MainActivity : Activity() {
         }
         try {
             val body = JSONObject()
-                .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", systemPrompt()))))
-                .put("contents", history)
+                .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", instruction))))
+                .put("contents", contents)
                 .put("generationConfig", JSONObject().put("temperature", 0.7).put("maxOutputTokens", 2048))
             connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
             val code = connection.responseCode
