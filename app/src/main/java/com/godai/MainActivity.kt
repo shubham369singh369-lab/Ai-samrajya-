@@ -152,6 +152,7 @@ class MainActivity : Activity() {
             })
         }
         modeButton("Chat", "General")
+        modeButton("Phone Control", "Mobile Control")
         modeButton("Agent Team", "Agent Team")
         modeButton("2000 Agents", "2000-Agent Swarm")
         modeButton("Code Review", "Code Review")
@@ -204,7 +205,9 @@ class MainActivity : Activity() {
         subtitle.text = when (mode) {
             "Agent Team" -> "Agent Team • Plan → Analyze → Draft → Review"
             "Code Review" -> "Code Review • Paste code and send"
+            "Mobile Control" -> "Offline Mobile Control • No API • On-device commands"
             "2000-Agent Swarm" -> "2000-Agent Swarm • 20 departments • up to 5 active AI calls"
+            "Mobile Control" -> "Offline commands: open apps, Wi-Fi/Bluetooth settings, volume, display"
             else -> "AI Samrajya • General mode"
         }
         addMessage("GOD AI: $mode mode chalu. Apna task ya code bhejein.")
@@ -379,6 +382,22 @@ class MainActivity : Activity() {
     private fun sendMessage() {
         val prompt = input.text.toString().trim()
         if (prompt.isEmpty()) return
+        // Phone commands are handled locally before API-key checks: no internet/API required.
+        val offlineResult = try { OfflineCommandEngine.execute(this, prompt) } catch (e: Exception) {
+            "Phone command failed: ${e.message ?: "Android blocked this action."}"
+        }
+        if (offlineResult != null) {
+            addMessage("Aap: $prompt")
+            addMessage("GOD AI (OFFLINE): $offlineResult")
+            input.text.clear()
+            return
+        }
+        if (mode == "Mobile Control") {
+            addMessage("Aap: $prompt")
+            addMessage("GOD AI (OFFLINE): " + OfflineCommandEngine.helpText())
+            input.text.clear()
+            return
+        }
         val apiKey = try { readEncryptedKey() } catch (_: Exception) { null }
         if (apiKey.isNullOrBlank()) {
             addMessage("GOD AI: Pehle API Key button se Gemini key save karein.")
