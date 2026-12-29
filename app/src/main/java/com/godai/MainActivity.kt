@@ -159,6 +159,7 @@ class MainActivity : Activity() {
         modeButton("2000 Agents", "2000-Agent Swarm")
         modeButton("Code Review", "Code Review")
         modeButton("5 Agent Offline", "Offline Council")
+        modeButton("π Autopilot", "PI Autopilot")
         modeButton("Stop Council", "Stop Council")
         modesScroll.addView(modes)
         root.addView(modesScroll)
@@ -219,10 +220,39 @@ class MainActivity : Activity() {
             "Mobile Control" -> "Offline Mobile Control • No API • On-device commands"
             "2000-Agent Swarm" -> "2000-Agent Swarm • 20 departments • up to 5 active AI calls"
             "Offline Council" -> "Offline 5-Agent Council • Local rule-based discussion • No API"
+            "PI Autopilot" -> "π Autopilot • Bounded offline planning and self-audit • No API"
             "Mobile Control" -> "Offline commands: open apps, Wi-Fi/Bluetooth settings, volume, display"
             else -> "AI Samrajya • General mode"
         }
         addMessage("GOD AI: $mode mode chalu. Apna task ya code bhejein.")
+    }
+
+    private fun startPiAutopilot(topic: String) {
+        if (councilRunning) {
+            addMessage("GOD AI: Autopilot ya Council pehle se chal raha hai. Stop Council dabakar rok sakte hain.")
+            return
+        }
+        councilRunning = true
+        addMessage("GOD AI: π Autopilot shuru. Ye local rule-based planning aur self-audit karega; ye self-learning LLM nahi hai. Maximum 8 cycles, app khula rehne tak. Stop Council se rokein.")
+        val thread = Thread {
+            var previous = ""
+            for (cycle in 1..8) {
+                if (!councilRunning || isFinishing) break
+                val report = PIInfinityCore.runCycle(topic, cycle, previous)
+                previous = report.focus + " | score " + report.score
+                mainHandler.post {
+                    if (councilRunning && !isFinishing) {
+                        addMessage("π AUTOPILOT • Cycle ${report.cycle}/8\\nFocus: ${report.focus}\\n${report.plan}\\n${report.audit}\\nHeuristic progress indicator: ${report.score}/100 (not a verified success score).")
+                    }
+                }
+                try { Thread.sleep(1800) } catch (_: InterruptedException) { return@Thread }
+            }
+            councilRunning = false
+            mainHandler.post { if (!isFinishing) addMessage("GOD AI: π Autopilot cycle complete or stopped. No device changes or external actions were performed.") }
+        }
+        councilThread = thread
+        thread.name = "GOD-AI-PI-Autopilot"
+        thread.start()
     }
 
     private fun startOfflineCouncil(topic: String) {
@@ -426,6 +456,12 @@ class MainActivity : Activity() {
     private fun sendMessage() {
         val prompt = input.text.toString().trim()
         if (prompt.isEmpty()) return
+        if (mode == "PI Autopilot") {
+            addMessage("Aap: $prompt")
+            input.text.clear()
+            startPiAutopilot(prompt)
+            return
+        }
         if (mode == "Offline Council") {
             addMessage("Aap: $prompt")
             input.text.clear()
