@@ -156,6 +156,7 @@ class MainActivity : Activity() {
         modeButton("Chat", "General")
         modeButton("Phone Control", "Mobile Control")
         modeButton("Agent Team", "Agent Team")
+        modeButton("100 Free Agents", "100-Agent Lab")
         modeButton("2000 Agents", "2000-Agent Swarm")
         modeButton("Code Review", "Code Review")
         modeButton("5 Agent Offline", "Offline Council")
@@ -215,6 +216,7 @@ class MainActivity : Activity() {
         }
         mode = newMode
         subtitle.text = when (mode) {
+            "100-Agent Lab" -> "100 Offline Agents • 10 departments • no API • improvement proposals"
             "Agent Team" -> "Agent Team • Plan → Analyze → Draft → Review"
             "Code Review" -> "Code Review • Paste code and send"
             "Mobile Control" -> "Offline Mobile Control • No API • On-device commands"
@@ -225,6 +227,25 @@ class MainActivity : Activity() {
             else -> "AI Samrajya • General mode"
         }
         addMessage("GOD AI: $mode mode chalu. Apna task ya code bhejein.")
+    }
+
+    private fun startHundredAgentLab(topic: String) {
+        addMessage("GOD AI: 100 offline specialist workers start ho rahe hain. No API, no internet, no paid service.")
+        send.isEnabled = false
+        send.text = "..."
+        worker.execute {
+            val report = try {
+                HundredAgentEngine.runImprovementCycle(topic)
+            } catch (e: Exception) {
+                "100-agent cycle error: ${e.message ?: \"unknown error\"}"
+            }
+            prefs.edit().putString("last_100_agent_report", report).apply()
+            mainHandler.post {
+                if (!isFinishing) addMessage(report)
+                send.isEnabled = true
+                send.text = "Send"
+            }
+        }
     }
 
     private fun startPiAutopilot(topic: String) {
@@ -460,6 +481,12 @@ class MainActivity : Activity() {
             addMessage("Aap: $prompt")
             input.text.clear()
             startPiAutopilot(prompt)
+            return
+        }
+        if (mode == "100-Agent Lab") {
+            addMessage("Aap: $prompt")
+            input.text.clear()
+            startHundredAgentLab(prompt)
             return
         }
         if (mode == "Offline Council") {
