@@ -35,6 +35,8 @@ class MainActivity : Activity() {
     private lateinit var input: EditText
     private lateinit var send: Button
     private val worker = Executors.newSingleThreadExecutor()
+    @Volatile private var councilRunning = false
+    @Volatile private var councilThread: Thread? = null
     private val mainHandler = Handler(Looper.getMainLooper())
     private val history = JSONArray()
     private val prefs by lazy { getSharedPreferences("godai_private", MODE_PRIVATE) }
@@ -156,6 +158,8 @@ class MainActivity : Activity() {
         modeButton("Agent Team", "Agent Team")
         modeButton("2000 Agents", "2000-Agent Swarm")
         modeButton("Code Review", "Code Review")
+        modeButton("5 Agent Offline", "Offline Council")
+        modeButton("Stop Council", "Stop Council")
         modesScroll.addView(modes)
         root.addView(modesScroll)
 
@@ -201,16 +205,56 @@ class MainActivity : Activity() {
         setContentView(root)
     }
     private fun setMode(newMode: String) {
+        if (newMode == "Stop Council") {
+            councilRunning = false
+            councilThread?.interrupt()
+            subtitle.text = "Offline Council • Stopped"
+            addMessage("GOD AI: Offline agent discussion stopped.")
+            return
+        }
         mode = newMode
         subtitle.text = when (mode) {
             "Agent Team" -> "Agent Team • Plan → Analyze → Draft → Review"
             "Code Review" -> "Code Review • Paste code and send"
             "Mobile Control" -> "Offline Mobile Control • No API • On-device commands"
             "2000-Agent Swarm" -> "2000-Agent Swarm • 20 departments • up to 5 active AI calls"
+            "Offline Council" -> "Offline 5-Agent Council • Local rule-based discussion • No API"
             "Mobile Control" -> "Offline commands: open apps, Wi-Fi/Bluetooth settings, volume, display"
             else -> "AI Samrajya • General mode"
         }
         addMessage("GOD AI: $mode mode chalu. Apna task ya code bhejein.")
+    }
+
+    private fun startOfflineCouncil(topic: String) {
+        if (councilRunning) {
+            addMessage("GOD AI: Council pehle se chal raha hai. Stop Council dabakar rok sakte hain.")
+            return
+        }
+        councilRunning = true
+        addMessage("GOD AI: 5 offline agents discussion shuru kar rahe hain. Stop Council se kabhi bhi rok sakte hain. Ye local rule-based agents hain, live language models nahi.")
+        val thread = Thread {
+            var round = 1
+            var previous = ""
+            while (councilRunning && !isFinishing) {
+                for (index in 0 until OfflineCouncilEngine.agentCount()) {
+                    if (!councilRunning || isFinishing) break
+                    val message = OfflineCouncilEngine.message(index, topic, round, previous)
+                    previous = message
+                    mainHandler.post {
+                        if (councilRunning && !isFinishing) addMessage(message)
+                    }
+                    try {
+                        Thread.sleep(2200)
+                    } catch (_: InterruptedException) {
+                        return@Thread
+                    }
+                }
+                round++
+            }
+        }
+        councilThread = thread
+        thread.name = "GOD-AI-Offline-Council"
+        thread.start()
     }
 
     private fun systemPrompt(): String {
@@ -382,6 +426,12 @@ class MainActivity : Activity() {
     private fun sendMessage() {
         val prompt = input.text.toString().trim()
         if (prompt.isEmpty()) return
+        if (mode == "Offline Council") {
+            addMessage("Aap: $prompt")
+            input.text.clear()
+            startOfflineCouncil(prompt)
+            return
+        }
         // Phone commands are handled locally before API-key checks: no internet/API required.
         val offlineResult = try { OfflineCommandEngine.execute(this, prompt) } catch (e: Exception) {
             "Phone command failed: ${e.message ?: "Android blocked this action."}"
@@ -529,6 +579,8 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        councilRunning = false
+        councilThread?.interrupt()
         worker.shutdown()
         super.onDestroy()
     }
