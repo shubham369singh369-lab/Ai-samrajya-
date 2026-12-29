@@ -221,7 +221,7 @@ class MainActivity : Activity() {
             "Code Review" -> "Code Review • Paste code and send"
             "Mobile Control" -> "Offline Mobile Control • No API • On-device commands"
             "2000-Agent Swarm" -> "2000-Agent Swarm • 20 departments • up to 5 active AI calls"
-            "Offline Council" -> "AGENT LIVE CHAT • 5 named offline agents • Live discussion • No API"
+            "Offline Council" -> "AGENT LIVE CHAT • 15 named offline agents • Live discussion • No API"
             "PI Autopilot" -> "π Autopilot • Bounded offline planning and self-audit • No API"
             "Mobile Control" -> "Offline commands: open apps, Wi-Fi/Bluetooth settings, volume, display"
             else -> "AI Samrajya • General mode"
@@ -263,7 +263,7 @@ class MainActivity : Activity() {
             return
         }
         councilRunning = true
-        addMessage("AGENT LIVE CHAT: Topic = $topic\\n5 named offline agents ab baari-baari apni baat rakhenge. Chat screen par unke messages live dekhein. Stop Council se rok sakte hain. Note: ye rule-based local personas hain, independent live language models nahi.")
+        addMessage("AGENT LIVE CHAT: Topic = $topic\\n15 named offline agents ab baari-baari apni baat rakhenge. Chat screen par unke messages live dekhein. Stop Council se rok sakte hain. Note: ye rule-based local personas hain, independent live language models nahi.")
         val thread = Thread {
             var round = 1
             var previous = ""
