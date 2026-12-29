@@ -42,6 +42,7 @@ class MainActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("godai_private", MODE_PRIVATE) }
     private var mode = "General"
     private lateinit var subtitle: TextView
+    private var chatScroll: ScrollView? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -158,13 +159,14 @@ class MainActivity : Activity() {
         modeButton("Agent Team", "Agent Team")
         modeButton("2000 Agents", "2000-Agent Swarm")
         modeButton("Code Review", "Code Review")
-        modeButton("5 Agent Offline", "Offline Council")
+        modeButton("Agent Live Chat", "Offline Council")
         modeButton("π Autopilot", "PI Autopilot")
         modeButton("Stop Council", "Stop Council")
         modesScroll.addView(modes)
         root.addView(modesScroll)
 
         val scroll = ScrollView(this).apply { clipToPadding = false }
+        chatScroll = scroll
         chat = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(0, dp(10), 0, dp(12))
@@ -219,7 +221,7 @@ class MainActivity : Activity() {
             "Code Review" -> "Code Review • Paste code and send"
             "Mobile Control" -> "Offline Mobile Control • No API • On-device commands"
             "2000-Agent Swarm" -> "2000-Agent Swarm • 20 departments • up to 5 active AI calls"
-            "Offline Council" -> "Offline 5-Agent Council • Local rule-based discussion • No API"
+            "Offline Council" -> "AGENT LIVE CHAT • 5 named offline agents • Live discussion • No API"
             "PI Autopilot" -> "π Autopilot • Bounded offline planning and self-audit • No API"
             "Mobile Control" -> "Offline commands: open apps, Wi-Fi/Bluetooth settings, volume, display"
             else -> "AI Samrajya • General mode"
@@ -261,7 +263,7 @@ class MainActivity : Activity() {
             return
         }
         councilRunning = true
-        addMessage("GOD AI: 5 offline agents discussion shuru kar rahe hain. Stop Council se kabhi bhi rok sakte hain. Ye local rule-based agents hain, live language models nahi.")
+        addMessage("AGENT LIVE CHAT: Topic = $topic\\n5 named offline agents ab baari-baari apni baat rakhenge. Chat screen par unke messages live dekhein. Stop Council se rok sakte hain. Note: ye rule-based local personas hain, independent live language models nahi.")
         val thread = Thread {
             var round = 1
             var previous = ""
@@ -612,6 +614,7 @@ class MainActivity : Activity() {
         params.setMargins(0, 7, 0, 7)
         chat.addView(item, params)
         item.animate().alpha(1f).setDuration(260).start()
+        chatScroll?.post { chatScroll?.fullScroll(ScrollView.FOCUS_DOWN) }
     }
 
     override fun onDestroy() {
